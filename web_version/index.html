@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Simulador de Radar: Análisis Cartesiano vs. Polar</title>
+    <!-- Plotly.js -->
+    <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+    <!-- MathJax for LaTeX support -->
+    <script
+      id="MathJax-script"
+      async
+      src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"
+    ></script>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app-container">
+      <!-- Sidebar Controls -->
+      <aside class="sidebar">
+        <h2>Panel de Control</h2>
+
+        <div class="control-group">
+          <h3>Sistema de Visualización</h3>
+          <div class="radio-group" id="system-toggle">
+            <label class="radio-btn active">
+              <input type="radio" name="system" value="polar" checked />
+              <span>Plano Polar</span>
+            </label>
+            <label class="radio-btn">
+              <input type="radio" name="system" value="cartesian" />
+              <span>Plano Cartesiano</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <h3>
+            Ángulo Inicial (&theta;₀): <span id="theta0-val">0&deg;</span>
+          </h3>
+          <input
+            type="range"
+            id="theta0"
+            class="slider"
+            min="0"
+            max="360"
+            value="0"
+            step="1"
+          />
+        </div>
+
+        <div class="control-group">
+          <h3>
+            Ángulo Final (&theta;₁): <span id="theta1-val">180&deg;</span>
+          </h3>
+          <input
+            type="range"
+            id="theta1"
+            class="slider"
+            min="0"
+            max="360"
+            value="180"
+            step="1"
+          />
+        </div>
+
+        <div class="formula-section">
+          <h4>Lógica Matemática Central:</h4>
+          <p>Ecuación Cartesiana: \(y = 2x^2 - 1\)</p>
+          <p class="polar-eq">
+            Ecuación Polar: \(r(\theta) = \frac{\sin(\theta) +
+            \sqrt{\sin^2(\theta) + 8\cos^2(\theta)}}{4\cos^2(\theta)}\)
+          </p>
+          <h4>Área de Barrido (Polar):</h4>
+          <p>Calculado mediante integración trapezoidal:</p>
+          <p>
+            $$ \text{Área} = \frac{1}{2} \int
+            _{\theta_{inicial}}^{\theta_{final}} [r(\theta)]^2 d\theta $$
+          </p>
+        </div>
+      </aside>
+
+      <!-- Main Content -->
+      <main class="main-content">
+        <header class="header">
+          <h1>Simulador de Radar <span class="badge">PRO</span></h1>
+        </header>
+
+        <div class="metric-card">
+          <span class="metric-label">Área Calculada (Unidades Cuadradas)</span>
+          <span class="metric-value" id="area-val">0.0000</span>
+        </div>
+
+        <div class="chart-card">
+          <div id="plot-container"></div>
+        </div>
+      </main>
+    </div>
+
+    <script src="script.js"></script>
+  </body>
+</html>
