@@ -39,6 +39,20 @@
         </div>
 
         <div class="control-group">
+          <h3>Modo de Renderizado</h3>
+          <div class="radio-group" id="render-toggle">
+            <label class="radio-btn active">
+              <input type="radio" name="render_mode" value="1d" checked />
+              <span>Continuo (Integral 1D)</span>
+            </label>
+            <label class="radio-btn">
+              <input type="radio" name="render_mode" value="2d" />
+              <span>Diferencial (Integral 2D)</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="control-group">
           <h3>
             Ángulo Inicial (&theta;₀): <span id="theta0-val">0&deg;</span>
           </h3>
@@ -75,12 +89,10 @@
             Ecuación Polar: \(r(\theta) = \frac{\sin(\theta) +
             \sqrt{\sin^2(\theta) + 8\cos^2(\theta)}}{4\cos^2(\theta)}\)
           </p>
-          <h4>Área de Barrido (Polar):</h4>
-          <p>Calculado mediante integración trapezoidal:</p>
-          <p>
-            $$ \text{Área} = \frac{1}{2} \int
-            _{\theta_{inicial}}^{\theta_{final}} [r(\theta)]^2 d\theta $$
-          </p>
+          <h4 style="margin-top: 15px;">Aserción de Integración (Área):</h4>
+          <p>El sistema calcula simultáneamente:</p>
+          <p><strong>1. Int. Doble 2D:</strong> \(\iint r \, dr \, d\theta \)</p>
+          <p><strong>2. Int. Simple 1D:</strong> \(\frac{1}{2}\int [r(\theta)]^2 d\theta \)</p>
         </div>
       </aside>
 
@@ -90,9 +102,21 @@
           <h1>Simulador de Radar <span class="badge">PRO</span></h1>
         </header>
 
-        <div class="metric-card">
-          <span class="metric-label">Área Calculada (Unidades Cuadradas)</span>
-          <span class="metric-value" id="area-val">0.0000</span>
+        <div class="metrics-container">
+            <div class="metric-card">
+              <span class="metric-label">Área (1D Optimizada)</span>
+              <span class="metric-value" id="area-1d-val">0.000000</span>
+            </div>
+            
+            <div class="metric-card">
+              <span class="metric-label">Área (2D Fuerza Bruta)</span>
+              <span class="metric-value" id="area-2d-val">0.000000</span>
+            </div>
+
+            <div class="metric-card metric-error">
+              <span class="metric-label">Margen de Error</span>
+              <span class="metric-value" id="error-val">0.000000</span>
+            </div>
         </div>
 
         <div class="chart-card">

@@ -8,6 +8,7 @@ let fullTrajectoryCache = null;
 
 // DOM Elements
 const systemRadios = document.querySelectorAll('input[name="system"]');
+const renderRadios = document.querySelectorAll('input[name="render_mode"]');
 const theta0Slider = document.getElementById('theta0');
 const theta1Slider = document.getElementById('theta1');
 const theta0ValDisp = document.getElementById('theta0-val');
@@ -29,6 +30,7 @@ function init() {
 // Event Listeners
 function setupEventListeners() {
     systemRadios.forEach(r => r.addEventListener('change', updateDashboard));
+    if (renderRadios) renderRadios.forEach(r => r.addEventListener('change', updateDashboard));
     theta0Slider.addEventListener('input', updateDashboard);
     theta1Slider.addEventListener('input', updateDashboard);
 }
@@ -78,7 +80,7 @@ function precomputeFullTrajectory() {
     fullTrajectoryCache = { theta_full_deg, r_full, x_full, y_full };
 }
 
-// Area Integration via Trapezoidal Rule
+// Area Integration via Trapezoidal Rule (1D)
 function trapezoidalRule(y_arr, dx) {
     let area = 0;
     for (let i = 0; i < y_arr.length - 1; i++) {
@@ -92,6 +94,13 @@ function updateDashboard() {
     const t0 = parseInt(theta0Slider.value);
     const t1 = parseInt(theta1Slider.value);
     const system = document.querySelector('input[name="system"]:checked').value;
+    const renderModeToggle = document.querySelector('input[name="render_mode"]:checked');
+    const render_mode = renderModeToggle ? renderModeToggle.value : '1d';
+
+    // DOM Elements for Metrics
+    const area1dValDisp = document.getElementById('area-1d-val');
+    const area2dValDisp = document.getElementById('area-2d-val');
+    const errorValDisp = document.getElementById('error-val');
 
     // Update labels
     theta0ValDisp.innerHTML = `${t0}&deg;`;
@@ -122,26 +131,51 @@ function updateDashboard() {
         const r = calculateRadius(rad);
         r_sweep.push(r);
         
-        // Integrand for Area = 0.5 * r^2
+        // Integrand for 1D Area = 0.5 * r^2
         integrand.push(0.5 * Math.pow(r, 2));
     }
 
-    // Calculate Area
+    // 1D: Calculate Area Optimally
     const dx = theta_sweep_rad[1] - theta_sweep_rad[0]; // Constant step in radians
-    let area = 0;
+    let area_1d = 0;
     if (points_count > 0 && dx > 0) {
-        area = trapezoidalRule(integrand, dx);
+        area_1d = trapezoidalRule(integrand, dx);
     }
     
-    // Update metric
-    areaValueDisp.innerText = area.toFixed(4);
+    // 2D: Calculate Area via Double Integral (Brute Force)
+    let area_2d = 0;
+    const pasos_r = 100; // Resolution radial per slice
+    if (points_count > 0 && dx > 0) {
+        for (let i = 0; i < r_sweep.length; i++) {
+            const r_max_theta = r_sweep[i];
+            if (r_max_theta > 0) {
+                const dr = r_max_theta / pasos_r;
+                let r_current = 0;
+                for (let j = 0; j < pasos_r; j++) {
+                    // Trapezoidal Rule for the double integral over dr
+                    // area = 0.5 * (r_i + r_{i+1}) * dr * dtheta
+                    const r_next = r_current + dr;
+                    area_2d += 0.5 * (r_current + r_next) * dr * dx;
+                    r_current = r_next;
+                }
+            }
+        }
+    }
+    
+    // Assertion Engine: Calculate absolute error
+    const error_absoluto = Math.abs(area_1d - area_2d);
+
+    // Update metric cards
+    if(area1dValDisp) area1dValDisp.innerText = area_1d.toFixed(6);
+    if(area2dValDisp) area2dValDisp.innerText = area_2d.toFixed(6);
+    if(errorValDisp) errorValDisp.innerText = error_absoluto.toFixed(6);
 
     // Render Chart
-    renderChart(system, theta_sweep_deg, r_sweep, theta_sweep_rad);
+    renderChart(system, render_mode, theta_sweep_deg, r_sweep, theta_sweep_rad);
 }
 
 // Plotly Visualization
-function renderChart(system, theta_sweep_deg, r_sweep, theta_sweep_rad) {
+function renderChart(system, render_mode, theta_sweep_deg, r_sweep, theta_sweep_rad) {
     const { theta_full_deg, r_full, x_full, y_full } = fullTrajectoryCache;
 
     let data = [];
@@ -169,16 +203,44 @@ function renderChart(system, theta_sweep_deg, r_sweep, theta_sweep_rad) {
         });
 
         // Sweep Area
-        data.push({
-            x: x_sweep,
-            y: y_sweep,
-            type: 'scatter',
-            mode: 'lines',
-            name: 'Área Bajo la Curva',
-            fill: 'tozeroy',
-            line: { color: 'rgba(47, 129, 247, 1)', width: 3 },
-            fillcolor: 'rgba(47, 129, 247, 0.2)'
-        });
+        if (render_mode === '1d') {
+            data.push({
+                x: x_sweep,
+                y: y_sweep,
+                type: 'scatter',
+                mode: 'lines',
+                name: 'Área Bajo la Curva',
+                fill: 'tozeroy',
+                line: { color: 'rgba(47, 129, 247, 1)', width: 3 },
+                fillcolor: 'rgba(47, 129, 247, 0.2)'
+            });
+        } else {
+            // Render 2D differential grid
+            const x_points = [];
+            const y_points = [];
+            const pasos_r = 100;
+            for (let i = 0; i < r_sweep.length; i++) {
+                const r_max_theta = r_sweep[i];
+                if (r_max_theta > 0) {
+                    const dr = r_max_theta / pasos_r;
+                    let r_current = 0;
+                    for (let j = 0; j < pasos_r; j++) {
+                        const mid_r = r_current + dr / 2;
+                        x_points.push(mid_r * Math.cos(theta_sweep_rad[i]));
+                        y_points.push(mid_r * Math.sin(theta_sweep_rad[i]));
+                        r_current += dr;
+                    }
+                }
+            }
+            data.push({
+                x: x_points,
+                y: y_points,
+                type: 'scatter',
+                mode: 'markers',
+                name: 'Elementos Diferenciales 2D',
+                marker: { color: 'rgba(47, 129, 247, 0.6)', size: 3 }
+            });
+        }
 
         layout.xaxis = { title: 'X', zeroline: true, showgrid: true, gridcolor: '#30363d', zerolinecolor: '#8b949e' };
         layout.yaxis = { 
@@ -203,20 +265,47 @@ function renderChart(system, theta_sweep_deg, r_sweep, theta_sweep_rad) {
             line: { color: 'rgba(139, 148, 158, 0.4)', width: 2 }
         });
 
-        // Sweep Area Polar (Toself algorithm)
-        const r_sweep_closed = [0, ...r_sweep, 0];
-        const theta_sweep_closed = [theta_sweep_deg[0], ...theta_sweep_deg, theta_sweep_deg[theta_sweep_deg.length - 1]];
+        // Sweep Area Polar
+        if (render_mode === '1d') {
+            const r_sweep_closed = [0, ...r_sweep, 0];
+            const theta_sweep_closed = [theta_sweep_deg[0], ...theta_sweep_deg, theta_sweep_deg[theta_sweep_deg.length - 1]];
 
-        data.push({
-            r: r_sweep_closed,
-            theta: theta_sweep_closed,
-            type: 'scatterpolar',
-            mode: 'lines',
-            name: 'Área Barrida',
-            fill: 'toself',
-            line: { color: 'rgba(248, 81, 73, 1)', width: 2 },
-            fillcolor: 'rgba(248, 81, 73, 0.2)'
-        });
+            data.push({
+                r: r_sweep_closed,
+                theta: theta_sweep_closed,
+                type: 'scatterpolar',
+                mode: 'lines',
+                name: 'Área Barrida',
+                fill: 'toself',
+                line: { color: 'rgba(248, 81, 73, 1)', width: 2 },
+                fillcolor: 'rgba(248, 81, 73, 0.2)'
+            });
+        } else {
+            const r_points = [];
+            const theta_points = [];
+            const pasos_r = 100;
+            for (let i = 0; i < r_sweep.length; i++) {
+                const r_max_theta = r_sweep[i];
+                if (r_max_theta > 0) {
+                    const dr = r_max_theta / pasos_r;
+                    let r_current = 0;
+                    for (let j = 0; j < pasos_r; j++) {
+                        const mid_r = r_current + dr / 2;
+                        r_points.push(mid_r);
+                        theta_points.push(theta_sweep_deg[i]);
+                        r_current += dr;
+                    }
+                }
+            }
+            data.push({
+                r: r_points,
+                theta: theta_points,
+                type: 'scatterpolar',
+                mode: 'markers',
+                name: 'Elementos Diferenciales 2D',
+                marker: { color: 'rgba(248, 81, 73, 0.6)', size: 3 }
+            });
+        }
 
         // Determine max radius dynamically for better zoom, but capped
         const currentMaxR = Math.max(...r_sweep);
